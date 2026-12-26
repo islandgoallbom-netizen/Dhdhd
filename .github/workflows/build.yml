@@ -1,0 +1,14 @@
+      - name: Debug Makefile and build
+        run: |
+          MF=$(find . extracted -maxdepth 5 -iname "makefile" | head -n 1)
+          if [ -z "$MF" ]; then
+            echo "Makefile not found"
+            exit 1
+          fi
+          PROJ_DIR=$(dirname "$MF")
+          echo "=== Makefile around line 18 ==="
+          nl -ba "$MF" | sed -n '1,35p'
+          echo "=== ENV ==="
+          env | grep -iE 'sdk|ps4|clang|cc|cxx|goldhen' || true
+          echo "=== Build ==="
+          make -C "$PROJ_DIR" -j1
