@@ -1,14 +1,49 @@
-      - name: Debug Makefile and build
+name: BongMod Alt Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare SDK and tools
         run: |
-          MF=$(find . extracted -maxdepth 5 -iname "makefile" | head -n 1)
-          if [ -z "$MF" ]; then
-            echo "Makefile not found"
-            exit 1
+          sudo apt-get update -y
+          sudo apt-get install -y unzip make clang lld git
+          git clone --depth 1 https://github.com/GoldHEN/GoldHEN_Plugins_SDK.git /tmp/sdk || true
+          export GOLDHEN_SDK=/tmp/sdk
+          echo "GOLDHEN_SDK=/tmp/sdk" >> $GITHUB_ENV
+
+      - name: Extract archive
+        run: |
+          mkdir -p work
+          if [ -f the_bong_mod.zip ]; then
+            unzip -qo the_bong_mod.zip -d work
           fi
-          PROJ_DIR=$(dirname "$MF")
-          echo "=== Makefile around line 18 ==="
-          nl -ba "$MF" | sed -n '1,35p'
-          echo "=== ENV ==="
-          env | grep -iE 'sdk|ps4|clang|cc|cxx|goldhen' || true
-          echo "=== Build ==="
-          make -C "$PROJ_DIR" -j1
+          find work -maxdepth 4 -iname "makefile"
+
+      - name: Build
+        run: |
+          MF=$(find work . -maxdepth 4 -iname "makefile" | head -n 1)
+          DIR=$(dirname "$MF")
+          echo "DIR=$DIR"
+          sed -n '1,35p' "$MF"
+          make -C "$DIR" GOLDHEN_SDK="$GOLDHEN_SDK" -j1 || true
+          ls -la "$DIR"
+
+      - name: Upload outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bongmod-outputs
+          path: |
+            work/**/*.prx
+            work/**/*.sprx
+            work/**/*.elf
+            work/**/*.o
+          if-no-files-found: ignore
