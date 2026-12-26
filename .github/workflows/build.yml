@@ -1,4 +1,4 @@
-name: Build PRX Only
+name: Debug BindGtaApi
 
 on:
   workflow_dispatch:
@@ -16,28 +16,23 @@ jobs:
           sudo apt-get update -y
           sudo apt-get install -y unzip make clang lld git
           git clone --depth 1 https://github.com/GoldHEN/GoldHEN_Plugins_SDK.git /tmp/GoldHEN_Plugins_SDK
-          export GOLDHEN_SDK=/tmp/GoldHEN_Plugins_SDK
           echo "GOLDHEN_SDK=/tmp/GoldHEN_Plugins_SDK" >> $GITHUB_ENV
 
       - name: Extract project
         run: |
           mkdir -p work
           unzip -qo the_bong_mod.zip -d work
-          find work -maxdepth 4 -iname "makefile"
 
-      - name: Compile PRX
+      - name: Show exact error
         run: |
           MF=$(find work -maxdepth 4 -iname "makefile" | head -n 1)
           DIR=$(dirname "$MF")
-          echo "Project dir: $DIR"
-          make -C "$DIR" GOLDHEN_SDK="$GOLDHEN_SDK" -j$(nproc)
-          find work -type f \( -name "*.prx" -o -name "*.sprx" \) -print
-
-      - name: Upload PRX
-        uses: actions/upload-artifact@v4
-        with:
-          name: bong-mod-prx
-          path: |
-            work/**/*.prx
-            work/**/*.sprx
-          if-no-files-found: error
+          echo "=== Makefile lines 1-35 ==="
+          nl -ba "$MF" | sed -n '1,35p'
+          echo "=== Build log (first 60 error lines) ==="
+          set +e
+          OUT=$(make -C "$DIR" GOLDHEN_SDK="$GOLDHEN_SDK" -j1 2>&1)
+          RC=$?
+          echo "$OUT" | grep -n -C 2 -iE "error:|fatal|no such file|undefined|makefile:" | head -n 60
+          echo "=== Exit code: $RC ==="
+          exit 1
